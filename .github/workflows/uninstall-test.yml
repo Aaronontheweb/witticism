@@ -25,7 +25,8 @@ on:
 
 jobs:
   test-linux-uninstall:
-    runs-on: ubuntu-latest
+    # pipx uses the system interpreter. Ubuntu 24.04 ships supported Python 3.12.
+    runs-on: ubuntu-24.04
     name: Test Linux Uninstall Script
 
     steps:
@@ -131,7 +132,8 @@ jobs:
         echo "SUCCESS: all Linux uninstall checks passed"
 
   test-linux-uninstall-purge:
-    runs-on: ubuntu-latest
+    # pipx uses the system interpreter. Ubuntu 24.04 ships supported Python 3.12.
+    runs-on: ubuntu-24.04
     name: Test Linux Uninstall --purge
 
     steps:
