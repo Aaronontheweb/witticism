@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-30
+
+### Fixed
+
+- On GNOME Wayland, short-lived push-to-talk and mode-switch commands could exit while GNOME was assigning their systemd scopes. Repeated key presses could leave thousands of empty scopes behind. The shortcut now sends its D-Bus event immediately and gives GNOME time to finish registration before the launcher exits. Restart Witticism after upgrading to refresh its shortcuts.
+- Windows automatic startup now uses a Startup folder shortcut instead of a VBScript wrapper.
+
+### Added
+
+- Cross-platform uninstall scripts with smoke tests.
+
 ## [0.9.0] - 2026-08-07
 
 ### 🚀 Feature Release: Wayland Support

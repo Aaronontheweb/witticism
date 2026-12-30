@@ -7,6 +7,7 @@ import logging
 import os
 import platform
 import re
+import shlex
 import subprocess
 import threading
 import time
@@ -927,15 +928,25 @@ class GnomeKeybindingShortcutAdapter(ShortcutAdapter):
         return path.startswith(f"{GNOME_CUSTOM_KEYBINDING_BASE}witticism-")
 
     def _trigger_command(self, binding_id):
-        # binding_id is always one of two hardcoded literals and the secret is
-        # hex, so both are shell-safe; the command is run by gnome-settings-daemon
-        # via word-splitting, never through /bin/sh -c.
-        return (
-            "gdbus call --session "
-            f"--dest {APP_BUS} "
-            f"--object-path {APP_OBJECT_PATH} "
-            f"--method {APP_CONTROL_INTERFACE}.TriggerShortcut {binding_id} {self._trigger_secret}"
+        # GNOME assigns the launched PID to a transient scope asynchronously.
+        # A short-lived gdbus can exit during setup, leaving an empty scope for
+        # every key repeat. Deliver the event immediately, then keep the launcher
+        # alive until it sees its own scope on cgroup v2 (at most 5.115 s of
+        # backoff). Never wait for the next repeat or manage other units.
+        launcher = (
+            '"$@"; result=$?; '
+            'for delay in 0.005 0.01 0.02 0.04 0.08 0.16 0.32 0.64 1.28 2.56; do '
+            'IFS= read -r group < /proc/self/cgroup || break; '
+            'case "$group" in */app-gnome-*-$$.scope) break ;; 0::*) sleep "$delay" ;; *) break ;; esac; '
+            'done; exit "$result"'
         )
+        # Keep all arguments, including the token, out of the shell program.
+        return shlex.join([
+            "sh", "-c", launcher, "witticism-shortcut",
+            "gdbus", "call", "--session", "--dest", APP_BUS,
+            "--object-path", APP_OBJECT_PATH,
+            "--method", f"{APP_CONTROL_INTERFACE}.TriggerShortcut", binding_id, self._trigger_secret,
+        ])
 
     def _read_custom_keybindings(self):
         """Return the current custom-keybindings list, preserving user entries.
