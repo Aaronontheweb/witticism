@@ -2,6 +2,8 @@ import ast
 import asyncio
 import concurrent.futures
 import os
+import shlex
+import subprocess
 import stat
 import time
 
@@ -690,6 +692,27 @@ def test_keybinding_registration_writes_entries_and_preserves_list(monkeypatch):
     assert _KB_BASE + "custom0/" in written
     assert ptt in written
     assert _KB_BASE + "witticism-mode-switch/" in written
+
+
+@pytest.mark.skipif(not os.path.exists("/sys/fs/cgroup/cgroup.controllers"), reason="Linux cgroup v2")
+def test_keybinding_dispatches_before_bounded_scope_wait(tmp_path, monkeypatch):
+    # Exercise the registered command outside GNOME. No new scope will arrive.
+    for name, body in [
+        ("gdbus", 'echo "$@"\nexit 7'),
+        ("sleep", 'echo waiting'),
+    ]:
+        program = tmp_path / name
+        program.write_text(f"#!/bin/sh\n{body}\n")
+        program.chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    adapter = GnomeKeybindingShortcutAdapter(keyboard_repeat=(True, 500, 30))
+    command = adapter._trigger_command("push_to_talk")
+    result = subprocess.run(shlex.split(command), capture_output=True, text=True, timeout=3)
+
+    assert result.returncode == 7
+    event, *waits = result.stdout.splitlines()
+    assert event.endswith(f"TriggerShortcut push_to_talk {adapter._trigger_secret}")
+    assert 0 < len(waits) <= 10 and set(waits) == {"waiting"}
 
 
 def test_keybinding_registration_refuses_to_clobber_unparseable_list(monkeypatch):

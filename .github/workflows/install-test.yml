@@ -21,7 +21,8 @@ on:
 
 jobs:
   test-linux-install:
-    runs-on: ubuntu-latest
+    # pipx uses the system interpreter. Ubuntu 24.04 ships supported Python 3.12.
+    runs-on: ubuntu-24.04
     name: Test Linux Install Script
     
     steps:
@@ -191,7 +192,8 @@ jobs:
         }
 
   test-linux-manual:
-    runs-on: ubuntu-latest
+    # pipx uses the system interpreter. Ubuntu 24.04 ships supported Python 3.12.
+    runs-on: ubuntu-24.04
     name: Test Linux Manual Installation Steps
     
     steps:
